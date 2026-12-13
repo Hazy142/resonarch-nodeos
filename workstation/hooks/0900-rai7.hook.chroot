@@ -18,7 +18,9 @@ chmod 0755 /usr/local/bin/rai7 /usr/local/bin/rai7-web /usr/local/sbin/rai7-admi
 if [ -f /usr/local/bin/rai7-desktop ]; then
     chmod 0755 /usr/local/bin/rai7-desktop /usr/local/bin/rai7-session
 fi
-chown -R root:root /opt/rai7 /usr/local/sbin/rai7-admin /etc/sudoers.d/rai7
+chown -R root:root /opt/rai7 /usr/local/bin /usr/local/sbin /usr/local/lib/rai7 /etc/sudoers.d/rai7
+chown root:root /usr/local /usr/local/lib /etc/sudoers.d
+chmod go-w /usr/local /usr/local/bin /usr/local/sbin /usr/local/lib /usr/local/lib/rai7 /etc/sudoers.d
 chmod -R go-w /opt/rai7
 chmod 0440 /etc/sudoers.d/rai7
 visudo -c

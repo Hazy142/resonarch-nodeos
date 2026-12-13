@@ -86,10 +86,12 @@ def write(path: Path, text: str, mode: int = 0o644) -> None:
 
 def copy_tree(source: Path, target: Path) -> None:
     for item in source.rglob("*"):
+        if {"__pycache__", ".git", "build", ".venv"}.intersection(item.relative_to(source).parts) or item.suffix == ".pyc":
+            continue
         if item.is_symlink():
             raise ValueError(f"Symlink in image inputs is not allowed: {item}")
     shutil.copytree(source, target, dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git", "build", ".venv"))
 
 
 def git_value(source: Path, *args: str) -> str:

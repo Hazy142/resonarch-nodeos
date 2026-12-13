@@ -4,7 +4,10 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import os
 from pathlib import Path
+import pty
+import shlex
 import shutil
 import struct
 import subprocess
@@ -70,6 +73,20 @@ class ImageStageTests(unittest.TestCase):
         self.assertEqual(keep.read_text(), "retain me")
         self.assertTrue((rootfs / "etc/skel/workspace/hello-rai7/CMakeLists.txt").is_file())
 
+    def test_example_does_not_ship_host_cmake_cache_or_virtual_environment(self):
+        example = self.source / "examples/hello-rai7"
+        cache = example / "build/rai7"
+        cache.mkdir(parents=True)
+        (cache / "CMakeCache.txt").write_text("CMAKE_HOME_DIRECTORY:INTERNAL=/unrelated/build/host\n")
+        venv = example / ".venv/bin"
+        venv.mkdir(parents=True)
+        (venv / "python").symlink_to("/unrelated/host/python")
+        stager.stage(self.source, self.output, "workstation")
+        bundled = self.output / "config/includes.chroot/etc/skel/workspace/hello-rai7"
+        self.assertTrue((bundled / "CMakeLists.txt").is_file())
+        self.assertFalse((bundled / "build").exists())
+        self.assertFalse((bundled / ".venv").exists())
+
     def test_unsafe_input_does_not_destroy_existing_stage(self):
         stager.stage(self.source, self.output, "server")
         before = (self.output / stager.MARKER).read_bytes()
@@ -134,6 +151,25 @@ class ImageStageTests(unittest.TestCase):
         self.assertIn("timeout 50", bios.read_text())
         self.assertIn("set timeout=5", uefi.read_text())
         self.assertIn("/live/vmlinuz", uefi.read_text())
+
+    def test_password_bootstrap_uses_controlling_console_not_redirectable_stdin(self):
+        guard = ROOT / "workstation/overlay/usr/local/lib/rai7/console-origin.sh"
+        # A PTY supplies interactive stdin; stub only ps's kernel-origin metadata
+        # to model a real VT versus an SSH/proxy PTY. No passwd/root code runs.
+        master, slave = pty.openpty()
+        try:
+            for terminal, allowed in (("tty2", True), ("pts/3", False), ("?", False)):
+                script = (f". {shlex.quote(str(guard))}\n"
+                          f"ps() {{ printf '%s\\n' {shlex.quote(terminal)}; }}\n"
+                          "rai7_local_console\n")
+                result = subprocess.run(["sh", "-c", script], stdin=slave, capture_output=True)
+                self.assertEqual(result.returncode == 0, allowed, terminal)
+            noninteractive = subprocess.run(["sh", "-c", f". {shlex.quote(str(guard))}; rai7_local_console"],
+                                            stdin=subprocess.DEVNULL, capture_output=True)
+            self.assertNotEqual(noninteractive.returncode, 0)
+        finally:
+            os.close(master)
+            os.close(slave)
 
     def test_public_key_rejects_mismatched_truncated_multiple_and_option_keys(self):
         bad = [

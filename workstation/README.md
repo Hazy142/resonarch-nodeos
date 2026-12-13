@@ -91,6 +91,12 @@ locked and SSH remains key-only. The rAi7 GUI and web service run unprivileged.
 Their narrowly permitted service actions use a root-owned, allowlisted helper;
 there is no passwordless general-purpose shell.
 
+The bootstrap checks the process's controlling Linux virtual terminal and
+requires interactive input. Its one command-specific sudo setting preserves
+that terminal instead of replacing it with sudo's proxy PTY; other sudo
+commands retain the normal PTY setting. Redirecting SSH stdin to a virtual
+console therefore does not turn an SSH session into a local setup session.
+
 Application files live at `/opt/rai7/rai7`, the writable workspace is
 `/home/rai7/workspace`, and the sample is `/home/rai7/workspace/hello-rai7`.
 `rai7`, `rai7-desktop` and `rai7-web` use Python's safe path mode so an unrelated

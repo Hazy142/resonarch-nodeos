@@ -1,4 +1,7 @@
 # No generic passwordless shell. All other sudo actions use the account password.
+# Preserve the real controlling VT for this one fixed, interactive bootstrap.
+# Other sudo commands retain the distribution's protective PTY default.
+Defaults!/usr/local/sbin/rai7-set-password !use_pty
 rai7 ALL=(root) NOPASSWD: /usr/local/sbin/rai7-set-password ""
 rai7 ALL=(root) NOPASSWD: /usr/local/sbin/rai7-admin service start ssh
 rai7 ALL=(root) NOPASSWD: /usr/local/sbin/rai7-admin service stop ssh

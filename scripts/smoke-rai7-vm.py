@@ -11,11 +11,39 @@ from pathlib import Path
 import selectors
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def capture_display(qmp_path: Path, png: Path) -> None:
+    """Capture the actual guest framebuffer, including failures for diagnosis."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as qmp:
+        qmp.settimeout(8)
+        qmp.connect(str(qmp_path))
+        with qmp.makefile("rwb", buffering=0) as stream:
+            json.loads(stream.readline())
+            def execute(name, arguments=None):
+                request = {"execute": name}
+                if arguments:
+                    request["arguments"] = arguments
+                stream.write(json.dumps(request).encode() + b"\n")
+                while True:
+                    response = json.loads(stream.readline())
+                    if "error" in response:
+                        raise RuntimeError(f"QMP: {response['error']}")
+                    if "return" in response:
+                        return response["return"]
+            execute("qmp_capabilities")
+            ppm = png.with_suffix(".ppm")
+            execute("screendump", {"filename": str(ppm)})
+            from PIL import Image
+            with Image.open(ppm) as frame:
+                frame.save(png)
+            ppm.unlink()
 
 PROBE = r'''
 import json, os, pathlib, subprocess, sys, time, urllib.request
@@ -28,12 +56,15 @@ def command(*args):
 doctor = json.loads(command('rai7', '--workspace', str(workspace), 'doctor', '--json'))
 assert not doctor['missing_tools'], doctor['missing_tools']
 assert not doctor['automatic_gpu_tests']
+print('RAI7_VM_'+'METRICS='+json.dumps({'memory':doctor['system']['memory'], 'kernel':doctor['system']['kernel'], 'os_name':doctor['system']['os_name']}), flush=True)
 assert command('systemctl', 'is-active', 'NetworkManager').strip() == 'active'
 assert command('systemctl', 'is-active', 'rai7-web').strip() == 'active'
 assert subprocess.run(['systemctl', 'is-enabled', 'ssh'], text=True, capture_output=True).stdout.strip() == 'masked', "SSH must be closed without key"
 assert not pathlib.Path('/etc/rai7/authorized_keys').exists(), "CI must not embed keys"
 for tool in ('nmcli', 'nmtui', 'iw', 'rfkill', 'wpa_supplicant'):
-    assert __import__('shutil').which(tool), tool
+    # Debian's ordinary login PATH need not include administrative binaries.
+    # This gate checks that the image contains them, without invoking probes.
+    assert __import__('shutil').which(tool, path='/usr/sbin:/usr/bin:/sbin:/bin'), tool
 for recipe in ('python-tests', 'cmake-configure', 'cmake-build', 'ctest'):
     command('rai7', '--workspace', str(workspace), 'run', recipe, '--project', 'hello-rai7', '--wait')
 token = command('rai7', 'access-token').strip()
@@ -78,10 +109,14 @@ def main() -> int:
               "iso_sha256": digest.hexdigest(),
               "emulation": "TCG, no GPU acceleration or host disks", "physical_wifi_tested": False}
     with tempfile.TemporaryDirectory(prefix="rai7-vm-") as temporary:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            ssh_port = reservation.getsockname()[1]
         argv = [emulator, "-machine", "q35", "-accel", "tcg", "-m", "2048", "-smp", "2",
                 "-display", "none", "-vga", "std", "-serial", "stdio", "-monitor", "none",
+                "-qmp", f"unix:{temporary}/qmp.sock,server=on,wait=off",
                 "-no-reboot", "-boot", "d", "-cdrom", str(iso),
-                "-nic", "user,model=e1000"]
+                "-nic", f"user,model=e1000,hostfwd=tcp:127.0.0.1:{ssh_port}-:22"]
         if args.firmware == "uefi":
             variants = [(Path('/usr/share/OVMF/OVMF_CODE_4M.fd'), Path('/usr/share/OVMF/OVMF_VARS_4M.fd')),
                         (Path('/usr/share/OVMF/OVMF_CODE.fd'), Path('/usr/share/OVMF/OVMF_VARS.fd'))]
@@ -95,6 +130,7 @@ def main() -> int:
         process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         sent = False
         ready_at = None
+        failure_at = None
         transcript = b""
         try:
             with log_path.open("wb") as log, selectors.DefaultSelector() as selector:
@@ -122,15 +158,35 @@ def main() -> int:
                         process.stdin.flush()
                         sent = True
                     if b"RAI7_BOOT_OK" in transcript:
+                        measurements = re.findall(rb"RAI7_VM_METRICS=(\{[^\r\n]+\})", transcript)
+                        if measurements:
+                            result["guest_before_tests"] = json.loads(measurements[-1])
                         result["passed"] = True
                         break
                     if sent and b"Traceback (most recent call last)" in transcript:
-                        raise RuntimeError("Guest probe failed; see serial log.")
+                        # The traceback header and its final exception can be
+                        # separate serial writes. Preserve the actual cause
+                        # before stopping the disposable VM.
+                        if failure_at is None:
+                            failure_at = time.monotonic()
+                        elif time.monotonic() - failure_at > 1:
+                            raise RuntimeError("Guest probe failed; see serial log.")
                 if not result["passed"]:
                     raise TimeoutError("VM did not complete boot and functional probe within timeout.")
+                from rai7_vm_remote import verify_remote
+                result["remote_control"] = verify_remote(process.stdin, Path(temporary) / "qmp.sock",
+                                                          ssh_port, Path(temporary))
         except Exception as exc:
+            result["passed"] = False
             result["error"] = str(exc)
         finally:
+            try:
+                png = review / f"boot-{args.firmware}.png"
+                capture_display(Path(temporary) / "qmp.sock", png)
+                result["screenshot"] = png.name
+            except Exception as exc:
+                result["passed"] = False
+                result.setdefault("error", f"Framebuffer capture failed: {exc}")
             process.terminate()
             try:
                 process.wait(timeout=5)
@@ -140,6 +196,11 @@ def main() -> int:
             result["elapsed_seconds"] = round(time.monotonic() - started, 2)
             report_path.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
+    if not result["passed"]:
+        plain = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", transcript)
+        tail = b"\n".join(plain.splitlines()[-45:])[-12000:].decode("utf-8", "replace")
+        print("--- Disposable guest serial output (last 45 lines, at most 12 KiB) ---")
+        print(tail)
     return 0 if result["passed"] else 1
 
 

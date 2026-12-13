@@ -190,7 +190,9 @@ class Rai7Console:
     def _styles(self) -> None:
         self.root.title("rAi7 · nodeOS")
         self.root.configure(bg=BG)
-        self.root.geometry("1280x820")
+        width = min(1280, max(1000, self.root.winfo_screenwidth() - 24))
+        height = min(820, max(680, self.root.winfo_screenheight() - 64))
+        self.root.geometry(f"{width}x{height}")
         self.root.minsize(1000, 680)
         self.root.option_add("*Font", (FONT, 10))
         style = ttk.Style(self.root)

@@ -69,15 +69,24 @@ jobs:
       - name: Install virtual firmware and CPU-only emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf python3-pil
       - name: Boot BIOS and UEFI, verify real services and native test jobs
         run: |
           /usr/bin/python3 scripts/smoke-rai7-vm.py --firmware bios
           /usr/bin/python3 scripts/smoke-rai7-vm.py --firmware uefi
+      - name: Upload small boot reports and screenshots
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rai7-boot-review-${{ github.sha }}
+          path: out/review/boot-*
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rai7-workstation-${{ github.sha }}
+          compression-level: 0
           path: |
             out/rai7/workstation/artifacts/
             out/review/boot-*
