@@ -1,0 +1,15 @@
+// Only the active local console session may configure networking without a
+// password. SSH administration uses ordinary password-authenticated sudo.
+polkit.addRule(function(action, subject) {
+    var allowed = [
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.settings.modify.system",
+        "org.freedesktop.NetworkManager.settings.modify.own",
+        "org.freedesktop.NetworkManager.enable-disable-network",
+        "org.freedesktop.NetworkManager.enable-disable-wifi",
+        "org.freedesktop.NetworkManager.wifi.scan"
+    ];
+    if (subject.user === "rai7" && allowed.indexOf(action.id) !== -1) {
+        return (subject.local && subject.active) ? polkit.Result.YES : polkit.Result.NO;
+    }
+});

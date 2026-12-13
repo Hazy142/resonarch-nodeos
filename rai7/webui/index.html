@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>rAi7 · nodeOS Fernkonsole</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt</a>
+  <section id="login" class="login-screen" aria-labelledby="login-title">
+    <div class="login-card">
+      <div class="wordmark">rAi7<span>nodeOS · FERNKONSOLE</span></div>
+      <p class="eyebrow">DEIN LABOR. AUCH VOM DELL.</p>
+      <h1 id="login-title">Workstation verbinden.</h1>
+      <p class="muted">Füge den Konsolentoken deiner rAi7-Workstation ein. Für den Zugriff vom Dell öffnest du vorher den SSH-Tunnel.</p>
+      <form id="login-form">
+        <label for="token">Konsolentoken</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" required minlength="40" maxlength="128" placeholder="Token einfügen …">
+        <button id="connect-button" class="primary" type="submit">Konsole öffnen <span aria-hidden="true">→</span></button>
+      </form>
+      <p id="login-error" class="error-text" role="alert"></p>
+      <details class="connection-help">
+        <summary>Wo finde ich den Token?</summary>
+        <p>In einer zweiten SSH-Sitzung am Dell:</p>
+        <code>ssh rai7@rai7.local rai7 access-token</code>
+        <p>Falls der Hostname nicht aufgelöst wird, die WLAN-IP der Workstation verwenden. Der Token bleibt nur in dieser Browser-Sitzung gespeichert.</p>
+      </details>
+    </div>
+    <p class="login-foot">Lokale Konsole · Verschlüsselter Transport durch deinen SSH-Tunnel</p>
+  </section>
+
+  <div id="app" class="app" hidden>
+    <aside class="sidebar" aria-label="Hauptnavigation">
+      <div class="wordmark">rAi7<span>nodeOS · FERNKONSOLE</span></div>
+      <nav id="navigation">
+        <button type="button" data-page="overview" class="nav-item selected" aria-current="page"><span>01</span>Übersicht</button>
+        <button type="button" data-page="jobs" class="nav-item"><span>02</span>Testwerkstatt</button>
+        <button type="button" data-page="network" class="nav-item"><span>03</span>Netzwerk</button>
+        <button type="button" data-page="files" class="nav-item"><span>04</span>Dateien</button>
+        <button type="button" data-page="services" class="nav-item"><span>05</span>Dienste</button>
+        <button type="button" data-page="logs" class="nav-item"><span>06</span>Protokolle</button>
+        <button type="button" id="logout-mobile" class="nav-item mobile-only">Abmelden ↗</button>
+      </nav>
+      <div class="sidebar-foot">
+        <p class="eyebrow">DEIN LOKALES LABOR</p>
+        <p id="host-label" class="host-label">Verbindung wird geprüft</p>
+        <button type="button" id="logout" class="quiet">Sitzung schließen ↗</button>
+      </div>
+    </aside>
+    <main id="main" tabindex="-1">
+      <header class="topbar">
+        <div><p class="eyebrow">WORKSTATION / CONTROL</p><h1 id="page-title">Deine Workstation.</h1><p id="page-subtitle" class="muted">System und Ressourcen im Blick.</p></div>
+        <div class="header-actions"><span id="connection-status" class="connection" role="status">Verbinde …</span><button type="button" id="shell-open">SSH-Terminal ↗</button></div>
+      </header>
+      <div id="notice" class="notice" role="status" hidden><span id="notice-text"></span><button type="button" id="dismiss-notice" class="quiet" aria-label="Meldung schließen">×</button></div>
+
+      <section id="page-overview" class="page" aria-label="Systemübersicht">
+        <div class="metrics">
+          <article class="metric"><h2>CPU · Auslastung</h2><p id="cpu-value" class="metric-value">—</p><p id="cpu-detail" class="muted">Messung wird geladen</p><progress id="cpu-progress" max="100" value="0" aria-label="CPU-Auslastung"></progress></article>
+          <article class="metric amber"><h2>Arbeitsspeicher</h2><p id="memory-value" class="metric-value">—</p><p id="memory-detail" class="muted">Messung wird geladen</p><progress id="memory-progress" max="100" value="0" aria-label="Arbeitsspeicherauslastung"></progress></article>
+          <article class="metric"><h2>Arbeitsverzeichnis</h2><p id="storage-value" class="metric-value">—</p><p id="storage-detail" class="muted">Messung wird geladen</p><progress id="storage-progress" max="100" value="0" aria-label="Datenträgerauslastung"></progress></article>
+        </div>
+        <div class="overview-grid">
+          <article class="panel chart-panel"><h2>CPU-VERLAUF <span>· letzte Messungen</span></h2><div class="chart-wrap"><svg id="cpu-chart" viewBox="0 0 640 220" role="img" aria-label="Verlauf der CPU-Auslastung"><g class="chart-grid"><path d="M40 20H625 M40 105H625 M40 190H625"></path></g><g class="chart-labels"><text x="3" y="24">100</text><text x="10" y="109">50</text><text x="18" y="194">0</text><text x="40" y="214">Verlauf</text><text x="590" y="214">jetzt</text></g><polyline id="cpu-line" points=""></polyline></svg><p id="chart-empty" class="chart-empty">Verlauf wird aufgebaut …</p></div></article>
+          <article class="panel"><h2>NETZWERK</h2><div id="overview-network" class="interface-list"><p class="muted">Schnittstellen werden gelesen …</p></div><button type="button" data-goto="network" class="quiet mint">WLAN & Fernzugriff →</button></article>
+          <article class="panel"><h2>SYSTEM</h2><dl id="system-details" class="details-list"></dl></article>
+          <article class="panel"><h2>COMPUTE & NACHWEISE</h2><p id="gpu-device">Hardware wird gelesen …</p><p id="gpu-status" class="muted"></p><p class="small muted">Automatische GPU-Tests: aus</p><button type="button" id="export-report">Systembericht speichern ↓</button></article>
+        </div>
+      </section>
+
+      <section id="page-jobs" class="page" hidden aria-label="Testwerkstatt">
+        <form id="job-form" class="panel job-form">
+          <div class="field project-field"><label for="project">Projekt im Arbeitsverzeichnis</label><input id="project" value="." spellcheck="false" autocomplete="off" required><span class="field-hint">Pfad relativ zu ~/workspace</span></div>
+          <div class="field"><label for="recipe">Testrezept</label><select id="recipe" required></select></div>
+          <div class="field timeout-field"><label for="timeout">Zeitlimit (s)</label><input id="timeout" type="number" min="1" max="3600" value="300" required></div>
+          <button type="submit" id="start-job" class="primary">Test starten →</button>
+          <p id="recipe-description" class="muted recipe-description"></p>
+        </form>
+        <div class="table-shell"><table><caption class="sr-only">Gespeicherte Testläufe</caption><thead><tr><th>Testlauf</th><th>Status</th><th>Gestartet</th><th>Exit-Code</th><th>Aktion</th></tr></thead><tbody id="job-rows"></tbody></table><p id="jobs-empty" class="empty">Bereit für deinen ersten Testlauf.</p></div>
+        <div class="section-heading"><h2 id="job-output-title">AUSGABE · Einen Testlauf auswählen</h2><button type="button" id="cancel-job" class="danger" disabled>Test abbrechen</button></div>
+        <pre id="job-output" class="output" tabindex="0">Wähle ein Testrezept und ein Projekt. Ausgabe und Ergebnis bleiben gespeichert.</pre>
+      </section>
+
+      <section id="page-network" class="page" hidden aria-label="Netzwerk und Fernzugriff">
+        <div class="toolbar"><p id="wifi-status" class="muted">Netzwerk wird gelesen …</p><button type="button" id="network-refresh">Aktualisieren</button></div>
+        <div class="table-shell"><table><caption class="sr-only">Netzwerkschnittstellen</caption><thead><tr><th>Schnittstelle</th><th>Typ</th><th>WLAN / SSID</th><th>IP-Adresse</th><th>Zustand</th></tr></thead><tbody id="network-rows"></tbody></table><p id="network-empty" class="empty" hidden>Keine Schnittstellen verfügbar.</p></div>
+        <article class="panel remote-panel"><h2>DEINE WORKSTATION ÜBER WLAN STEUERN</h2><p id="remote-readiness" class="readiness">Verfügbarkeit wird geprüft …</p><p>Die Konsole nutzt denselben Steuerweg wie die lokale Oberfläche. Für eine vollständige Shell und die WLAN-Konfiguration öffnest du eine SSH-Sitzung am Dell.</p><div class="command-row"><code id="wifi-command">ssh -t rai7@rai7.local sudo nmtui</code><button type="button" data-copy="wifi-command">Kopieren</button></div><p class="small muted">Bei einem WLAN-Wechsel kann diese Verbindung abbrechen. Die neue IP-Adresse anschließend lokal an der Workstation ablesen.</p><h3>SSH-Tunnel für die Fernkonsole</h3><div class="command-row"><code id="tunnel-command">ssh -N -L 8787:127.0.0.1:8787 rai7@rai7.local</code><button type="button" data-copy="tunnel-command">Kopieren</button></div><p class="small muted">Browser am Dell: <a href="http://127.0.0.1:8787">http://127.0.0.1:8787</a> · Der Dienst lauscht ausschließlich auf der Workstation selbst.</p></article>
+      </section>
+
+      <section id="page-files" class="page" hidden aria-label="Dateien">
+        <div class="toolbar"><div class="path-actions"><button type="button" id="parent-directory">↑ Übergeordnet</button><code id="directory-path">workspace / .</code></div><button type="button" id="use-project">Als Testprojekt verwenden →</button></div>
+        <div class="table-shell"><table><caption class="sr-only">Dateien im Arbeitsverzeichnis</caption><thead><tr><th>Datei / Ordner</th><th>Größe</th><th>Geändert</th><th>Aktion</th></tr></thead><tbody id="file-rows"></tbody></table><p id="files-empty" class="empty" hidden>Dieser Ordner ist leer.</p></div>
+        <div class="section-heading"><h2 id="preview-title">TEXTVORSCHAU · bis 256 KiB</h2><button type="button" id="files-refresh">Aktualisieren</button></div>
+        <pre id="file-preview" class="output" tabindex="0">Eine Datei auswählen. Ordner über „Öffnen“ aufrufen.</pre>
+        <p class="small muted">Dateien bearbeiten oder übertragen: SSH, SFTP oder SCP verwenden. Die Konsole zeigt das Arbeitsverzeichnis lesend an.</p>
+      </section>
+
+      <section id="page-services" class="page" hidden aria-label="Systemdienste">
+        <div class="toolbar"><p class="muted">Systemdienste · Jede Änderung wird bestätigt</p><button type="button" id="services-refresh">Aktualisieren</button></div>
+        <div class="table-shell"><table><caption class="sr-only">Systemdienste</caption><thead><tr><th>Dienst</th><th>Systemeinheit</th><th>Zustand</th><th>Details</th><th>Aktionen</th></tr></thead><tbody id="service-rows"></tbody></table></div>
+        <p class="small muted">SSH oder das Netzwerk zu stoppen kann deinen Fernzugriff unterbrechen. Der lokale Bildschirm bleibt der Rückweg.</p>
+      </section>
+
+      <section id="page-logs" class="page" hidden aria-label="Systemprotokolle">
+        <div class="toolbar"><div class="field log-select"><label for="log-unit">Journal</label><select id="log-unit"><option value="">Alle Dienste</option></select></div><button type="button" id="logs-refresh">Aktualisieren</button></div>
+        <pre id="journal" class="output journal" tabindex="0">Journal wird geladen …</pre><p class="small muted">Die letzten 150 Einträge · Nur für den Workstation-Benutzer lesbare Protokolle</p>
+      </section>
+      <footer><span id="footer-status" role="status">Lokal verbunden</span><time id="last-updated"></time></footer>
+    </main>
+  </div>
+  <dialog id="shell-dialog" aria-labelledby="shell-title"><div class="dialog-header"><h2 id="shell-title">Deine vollständige Linux-Shell.</h2><button type="button" id="shell-close" class="quiet" aria-label="Schließen">×</button></div><p class="muted">Diesen Befehl in einem Terminal am Dell ausführen. Die Shell läuft als Benutzer <code>rai7</code> auf deiner Workstation.</p><div class="command-row"><code id="shell-command">ssh -t rai7@rai7.local</code><button type="button" data-copy="shell-command">Kopieren</button></div><p class="small muted">Terminal, Dateitransfer und Fernkonsole funktionieren über dasselbe WLAN. Zurückkehren mit <code>exit</code>.</p></dialog>
+  <noscript><p class="noscript">Die rAi7-Fernkonsole benötigt JavaScript. Über SSH ist die Workstation weiterhin bedienbar.</p></noscript>
+</body>
+</html>

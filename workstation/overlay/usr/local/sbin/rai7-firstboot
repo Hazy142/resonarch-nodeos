@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+# Run as rai7: user-writable persistent home paths must never be followed as root.
+# No disks, mounts, GPU probes or passwords are touched here.
+install -d -m 0750 /home/rai7/workspace
+install -d -m 0700 /home/rai7/.local /home/rai7/.local/state /home/rai7/.local/state/rai7
+printf '%s\n' 'rAi7: local workspace initialized.'

@@ -1,0 +1,22 @@
+[Unit]
+Description=rAi7 local control interface (SSH tunnel for remote access)
+After=rai7-firstboot.service
+Requires=rai7-firstboot.service
+
+[Service]
+Type=simple
+User=rai7
+Group=rai7
+SupplementaryGroups=systemd-journal
+WorkingDirectory=/home/rai7
+Environment=HOME=/home/rai7
+Environment=PYTHONPATH=/opt/rai7
+ExecStart=/usr/local/bin/rai7-web
+Restart=on-failure
+RestartSec=3
+UMask=0077
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

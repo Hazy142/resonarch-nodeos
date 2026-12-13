@@ -1,7 +1,10 @@
 # ADR-0001: NodeOS scope and authority
 
 ## Status
-Accepted for initial implementation.
+Accepted for the initial compute appliance. The desktop and package-manager
+non-goals are superseded for the rAi7 workstation/server by
+[ADR-0002](ADR-0002-rai7-workstation.md); they still describe the retained
+Buildroot appliance profiles.
 
 ## Decision
 NodeOS is a minimal Linux-based compute appliance, not a general-purpose desktop OS and not a replacement for llama.cpp/GGML.

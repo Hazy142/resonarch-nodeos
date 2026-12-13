@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec dbus-run-session -- "$0"
+fi
+export LIBGL_ALWAYS_SOFTWARE=1
+xsetroot -solid '#0b1118'
+openbox --sm-disable &
+wm_pid=$!
+trap 'kill "$wm_pid" 2>/dev/null || true' EXIT HUP INT TERM
+/usr/local/bin/rai7-desktop

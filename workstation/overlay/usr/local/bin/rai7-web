@@ -1,0 +1,2 @@
+#!/bin/sh
+exec env PYTHONPATH=/opt/rai7 /usr/bin/python3 -P -m rai7.web "$@"

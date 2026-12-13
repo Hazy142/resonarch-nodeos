@@ -1,0 +1,12 @@
+# Native Tk desktop. No browser, Electron, display manager, or GPU compute runtime.
+python3-tk
+xserver-xorg-core
+xserver-xorg-input-libinput
+xserver-xorg-video-fbdev
+xinit
+xauth
+x11-xserver-utils
+openbox
+xterm
+fonts-dejavu-core
+firmware-intel-graphics
