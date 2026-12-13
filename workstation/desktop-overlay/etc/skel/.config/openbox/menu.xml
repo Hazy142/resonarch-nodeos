@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+  <menu id="root-menu" label="rAi7-Workstation">
+    <item label="Terminal"><action name="Execute"><command>xterm</command></action></item>
+    <item label="rAi7 öffnen"><action name="Execute"><command>rai7-desktop</command></action></item>
+    <item label="Netzwerk"><action name="Execute"><command>xterm -e nmtui</command></action></item>
+    <separator />
+    <item label="Fensterverwaltung neu laden"><action name="Reconfigure" /></item>
+  </menu>
+</openbox_menu>

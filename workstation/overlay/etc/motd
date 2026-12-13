@@ -1,0 +1,10 @@
+
+  rAi7-OS  |  nodeOS: Codename rAi7
+  Linux-Testserver und Werkstatt
+
+  rai7 status           rAi7-Systemstatus (rai7 --help für alle Befehle)
+  nmtui                 Netzwerk konfigurieren
+  sudo rai7-set-password Lokales Adminpasswort erstmals setzen (Linux-TTY)
+
+  Live-Sitzung: Änderungen gehen ohne eingerichtete Persistenz beim Neustart verloren.
+  SSH bleibt ohne persönlichen, beim Imagebau hinterlegten öffentlichen Schlüssel geschlossen.

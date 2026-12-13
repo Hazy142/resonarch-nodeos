@@ -1,0 +1,21 @@
+#!/bin/sh
+# live-build's default ISOLINUX timeout is infinite. Set both firmware menus to
+# a visible five-second choice; this runs before the ISO is assembled.
+set -eu
+bios=0
+for config in binary/isolinux/isolinux.cfg binary/syslinux/syslinux.cfg; do
+    if [ -f "$config" ]; then
+        sed -i '/^[[:space:]]*timeout[[:space:]]/d' "$config"
+        printf '\ntimeout 50\n' >> "$config"
+        bios=1
+    fi
+done
+if [ "$bios" -ne 1 ]; then
+    echo 'rAi7: expected BIOS bootloader configuration is missing.' >&2
+    exit 1
+fi
+if [ ! -f binary/boot/grub/grub.cfg ]; then
+    echo 'rAi7: expected UEFI bootloader configuration is missing.' >&2
+    exit 1
+fi
+printf '\nset default=0\nset timeout_style=menu\nset timeout=5\n' >> binary/boot/grub/grub.cfg

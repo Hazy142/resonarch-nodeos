@@ -1,0 +1,85 @@
+name: rAi7 Workstation
+
+on:
+  push:
+    branches: [main, codex/rai7-workstation]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rai7-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk python3-jsonschema python3-pil xvfb xauth cmake ninja-build
+      - name: Existing contracts and regression tests
+        run: /usr/bin/python3 scripts/verify-layout.py
+      - name: Exercise all native views on a software display
+        run: |
+          mkdir -p out/review
+          xvfb-run -a /usr/bin/python3 -m unittest discover -s tests -p test_rai7_gui.py -v
+          xvfb-run -a -s '-screen 0 1280x900x24' /usr/bin/python3 -m rai7.gui --workspace examples/hello-rai7 --smoke-test --screenshot out/review/rai7-workstation.png
+      - name: Stage both profiles without root or network
+        run: |
+          ./scripts/build-rai7.sh --profile=server --configure-only
+          ./scripts/build-rai7.sh --profile=workstation --configure-only
+      - name: Exercise the WLAN remote console in a real browser
+        run: |
+          npm install --prefix out/web-test --no-audit --no-fund playwright@1.62.1
+          NODE_PATH="$PWD/out/web-test/node_modules" PYTHON_BIN=/usr/bin/python3 node tests/rai7-webui-smoke.cjs
+      - name: Build and test a native C project through the real job runner
+        run: |
+          /usr/bin/python3 -m rai7.cli --workspace examples/hello-rai7 run doctor --wait
+          /usr/bin/python3 -m rai7.cli --workspace examples/hello-rai7 run cmake-configure --wait
+          /usr/bin/python3 -m rai7.cli --workspace examples/hello-rai7 run cmake-build --wait
+          /usr/bin/python3 -m rai7.cli --workspace examples/hello-rai7 run ctest --wait
+          /usr/bin/python3 -m rai7.cli --workspace examples/hello-rai7 run python-tests --wait
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rai7-review-${{ github.sha }}
+          path: out/review/
+          if-no-files-found: warn
+          retention-days: 14
+
+  image:
+    if: github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Debian 13 live workstation in an isolated builder
+        run: |
+          docker run --rm --privileged --cpus=2 --memory=6g \
+            -v "$GITHUB_WORKSPACE:/src" -w /src debian:trixie-slim \
+            bash -euc 'apt-get update; apt-get install -y --no-install-recommends live-build debootstrap squashfs-tools xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin mtools dosfstools ca-certificates python3 git; ./scripts/build-rai7.sh --profile=workstation'
+          sudo chown -R "$(id -u):$(id -g)" out
+      - name: Install virtual firmware and CPU-only emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf
+      - name: Boot BIOS and UEFI, verify real services and native test jobs
+        run: |
+          /usr/bin/python3 scripts/smoke-rai7-vm.py --firmware bios
+          /usr/bin/python3 scripts/smoke-rai7-vm.py --firmware uefi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rai7-workstation-${{ github.sha }}
+          path: |
+            out/rai7/workstation/artifacts/
+            out/review/boot-*
+          if-no-files-found: error
+          retention-days: 14

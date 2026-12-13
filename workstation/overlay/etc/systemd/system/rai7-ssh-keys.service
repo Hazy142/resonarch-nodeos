@@ -1,0 +1,13 @@
+[Unit]
+Description=rAi7 per-machine SSH host keys
+Before=ssh.service
+ConditionPathExists=/etc/rai7/ssh-enabled
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ssh-keygen -A
+RemainAfterExit=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

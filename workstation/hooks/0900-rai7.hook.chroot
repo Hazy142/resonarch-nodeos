@@ -1,0 +1,47 @@
+#!/bin/sh
+# Executed only by live-build in the new image's chroot, never on a target disk.
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+
+if ! id rai7 >/dev/null 2>&1; then
+    useradd --create-home --user-group --shell /bin/bash --comment 'rAi7 Workstation' rai7
+fi
+usermod -a -G sudo,systemd-journal,video,audio,netdev rai7
+if getent group render >/dev/null; then usermod -a -G render rai7; fi
+passwd -l root
+passwd -l rai7
+install -d -o rai7 -g rai7 -m 0750 /home/rai7/workspace
+cp -a /etc/skel/. /home/rai7/
+chown -R rai7:rai7 /home/rai7
+
+chmod 0755 /usr/local/bin/rai7 /usr/local/bin/rai7-web /usr/local/sbin/rai7-admin /usr/local/sbin/rai7-set-password /usr/local/sbin/rai7-firstboot
+if [ -f /usr/local/bin/rai7-desktop ]; then
+    chmod 0755 /usr/local/bin/rai7-desktop /usr/local/bin/rai7-session
+fi
+chown -R root:root /opt/rai7 /usr/local/sbin/rai7-admin /etc/sudoers.d/rai7
+chmod -R go-w /opt/rai7
+chmod 0440 /etc/sudoers.d/rai7
+visudo -c
+
+# No build-host identities or host keys may be shared by images.
+rm -f /etc/ssh/ssh_host_* /var/lib/dbus/machine-id
+: > /etc/machine-id
+ln -s /etc/machine-id /var/lib/dbus/machine-id
+systemctl enable NetworkManager.service systemd-timesyncd.service avahi-daemon.service
+systemctl enable rai7-firstboot.service rai7-web.service
+systemctl enable getty@tty1.service getty@tty2.service serial-getty@ttyS0.service
+if [ -f /etc/rai7/authorized_keys ]; then
+    chown root:root /etc/rai7/authorized_keys
+    chmod 0600 /etc/rai7/authorized_keys
+    install -m 0644 /dev/null /etc/rai7/ssh-enabled
+    systemctl unmask ssh.service ssh.socket
+    systemctl enable rai7-ssh-keys.service ssh.service
+else
+    systemctl disable ssh.service ssh.socket 2>/dev/null || true
+    systemctl mask ssh.service ssh.socket
+fi
+systemctl set-default multi-user.target
+
+# Exact package inventory belongs to this image, not to an optimistic size estimate.
+dpkg-query -W -f='${binary:Package}\t${Version}\t${Installed-Size}\n' > /etc/rai7/packages.tsv
+printf '%s\n' 'rAi7 image configuration complete; hardware and boot validation are separate gates.'
