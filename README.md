@@ -61,6 +61,8 @@ sudo ./scripts/build-rai7.sh --profile=workstation --ssh-pubkey=/path/to/id_ed25
 ```
 
 Without a key, SSH remains masked. There is no shared/default remote password.
+You can enroll a public key later from the live workstation after local password
+setup with `sudo rai7-enable-ssh /path/to/id_ed25519.pub`; no ISO rebuild is needed.
 See the build guide for host dependencies and local first-start account setup.
 Artifacts are placed under `out/rai7/<profile>/artifacts/`: ISO, SHA256 sums,
 package versions, input hashes and a build manifest. Configuration success,

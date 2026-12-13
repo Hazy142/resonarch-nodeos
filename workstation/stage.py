@@ -105,7 +105,7 @@ def stage(source: Path, output: Path, profile: str, key_path: Path | None = None
         raise ValueError("Unknown profile")
     source, output = source.resolve(), output.resolve()
     inputs = source / "workstation"
-    required = ["__init__.py", "cli.py", "admin.py", "web.py"]
+    required = ["__init__.py", "cli.py", "admin.py", "web.py", "ssh_setup.py"]
     if profile == "workstation":
         required.append("gui.py")
     for module in required:
@@ -146,7 +146,9 @@ def stage(source: Path, output: Path, profile: str, key_path: Path | None = None
     copy_tree(source / "rai7", overlay / "opt/rai7/rai7")
     copy_tree(source / "examples/hello-rai7", overlay / "etc/skel/workspace/hello-rai7")
     if key is not None:
-        write(overlay / "etc/rai7/authorized_keys", key, 0o600)
+        # sshd reads this public material using the authenticating account's
+        # EUID. Root owns it; the user may read but must never modify it.
+        write(overlay / "etc/rai7/authorized_keys", key, 0o644)
 
     commit = git_value(source, "rev-parse", "HEAD")
     epoch = os.environ.get("SOURCE_DATE_EPOCH", git_value(source, "show", "-s", "--format=%ct", "HEAD"))

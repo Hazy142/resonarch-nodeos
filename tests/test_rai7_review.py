@@ -22,7 +22,7 @@ if not sys.platform.startswith("linux"):
     raise unittest.SkipTest("rAi7 runtime and service boundary require Linux")
 
 from rai7 import admin
-from rai7.jobs import ACTIVE, JobManager
+from rai7.jobs import ACTIVE, MAX_LOG_BYTES, JobManager
 from rai7.system import contained_path, export_report, list_workspace, service_action
 from rai7.web import ConsoleHandler, ConsoleServer, access_token
 
@@ -183,6 +183,43 @@ class JobLifecycleReview(unittest.TestCase):
         output = self.manager.read_log(job["id"])
         self.assertNotIn("SHADOWED_PASSIVE_SYSTEMCHECK", output)
         self.assertIn('"automatic_gpu_tests": false', output)
+
+    def test_output_budget_remains_terminal_reason_during_late_cancel(self):
+        # Ignore TERM long enough to submit cancellation after the output budget
+        # fires, then let the supervisor's bounded KILL escalation finish the job.
+        self.project("noisy", "import os, signal, time, unittest\n"
+                     "class TestOutput(unittest.TestCase):\n"
+                     " def test_output(self):\n"
+                     "  signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+                     "  for _ in range(144): os.write(1, b'x' * 65536)\n"
+                     "  time.sleep(30)\n")
+        job = self.manager.start("python-tests", "noisy", timeout=10)
+        logfile = self.state / (job["id"] + ".log")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            # Every concurrent metadata read must remain valid JSON.
+            current = next(item for item in self.manager.list() if item["id"] == job["id"])
+            if logfile.exists() and logfile.stat().st_size == MAX_LOG_BYTES:
+                break
+            if current["status"] not in ACTIVE:
+                break
+            time.sleep(0.01)
+        try:
+            self.assertEqual(logfile.stat().st_size, 8 * 1024 * 1024)
+            self.assertEqual(current["status"], "running", "The race must be exercised before supervisor completion")
+            self.assertTrue(self.manager.cancel(job["id"]))
+        finally:
+            if not logfile.exists() or logfile.stat().st_size < MAX_LOG_BYTES:
+                self.manager.cancel(job["id"])
+            result = self.wait_done(job)
+        self.assertEqual(result["status"], "output_limit")
+        self.assertEqual(result["log_bytes"], MAX_LOG_BYTES)
+        self.assertIsNotNone(result["finished_at"])
+        self.assertIsNotNone(result["returncode"])
+        self.assertEqual(logfile.stat().st_size, MAX_LOG_BYTES)
+        self.assertFalse((self.state / (job["id"] + ".cancel")).exists())
+        self.assertLessEqual(len(self.manager.read_log(job["id"], max_bytes=1024)), 1100)
+        self.assertFalse(self.manager.cancel(job["id"]), "Completed jobs must remain completed")
 
 
 class WebRequestBoundaryReview(unittest.TestCase):

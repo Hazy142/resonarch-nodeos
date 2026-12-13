@@ -249,8 +249,11 @@ class Rai7Console:
         bottom = tk.Frame(sidebar, bg=PANEL)
         bottom.grid(row=10, column=0, sticky="sew", padx=22, pady=23)
         tk.Label(bottom, text="DEIN LOKALES LABOR", fg=MUTED, bg=PANEL, font=(MONO, 8)).pack(anchor="w")
-        tk.Label(bottom, text="Strg + Enter   Terminal\nAlt + 1–6       Ansichten\nF5                 Aktualisieren",
-                 justify="left", fg=MUTED, bg=PANEL, font=(FONT, 8), pady=10).pack(anchor="w")
+        shortcuts = tk.Frame(bottom, bg=PANEL)
+        shortcuts.pack(anchor="w", pady=10)
+        for row, (key, label) in enumerate((("Strg+↵", "Terminal"), ("Alt+1–6", "Ansichten"), ("F5", "Aktualisieren"))):
+            tk.Label(shortcuts, text=key, anchor="w", fg=MUTED, bg=PANEL, font=(MONO, 7)).grid(row=row, column=0, sticky="w", padx=(0, 9))
+            tk.Label(shortcuts, text=label, anchor="w", fg=MUTED, bg=PANEL, font=(FONT, 7)).grid(row=row, column=1, sticky="w")
         self.host_label = tk.Label(bottom, text="Verbindung: lokal", fg=ACCENT, bg=PANEL, font=(FONT, 9), wraplength=145, justify="left")
         self.host_label.pack(anchor="w")
 

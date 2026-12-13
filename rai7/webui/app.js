@@ -332,7 +332,7 @@ async function refreshNetwork() {
   }));
   $("network-empty").hidden = interfaces.length > 0;
   const enabled = data.wifi_enabled;
-  $("wifi-status").textContent = `WLAN: ${enabled === "enabled" || enabled === true ? "eingeschaltet" : enabled === "disabled" || enabled === false ? "ausgeschaltet" : !enabled || enabled === "unknown" ? "Status unbekannt" : enabled}`;
+  $("wifi-status").textContent = `WLAN: ${enabled === "enabled" || enabled === true ? "eingeschaltet" : enabled === "disabled" || enabled === false ? "ausgeschaltet" : enabled === "unavailable" ? "nicht verfügbar" : !enabled || enabled === "unknown" ? "Status unbekannt" : enabled}`;
   const ssh = data.ssh_enabled === true ? "SSH läuft" : data.ssh_enabled === false ? "SSH geschlossen" : "SSH-Status unbekannt";
   const console = data.console_enabled === true ? "Fernkonsole läuft" : data.console_enabled === false ? "Fernkonsole gestoppt" : "Fernkonsole: Dienststatus unbekannt";
   $("remote-readiness").textContent = `${ssh} · ${console}`;

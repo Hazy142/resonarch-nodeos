@@ -65,7 +65,7 @@ async function main() {
     await page.locator("#connect-button").click();
     await page.locator("#app").waitFor({ state: "visible", timeout: 12000 });
     await page.waitForFunction(() => document.getElementById("cpu-detail").textContent.includes("logische Kerne"));
-    await page.waitForTimeout(3300);
+    await page.waitForFunction(() => document.getElementById("cpu-line").getAttribute("points").trim().split(" ").length >= 2, null, { timeout: 12000 });
     assert.equal(await page.locator("#token").inputValue(), "");
     assert.equal(await page.evaluate(() => location.search), "");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
@@ -105,6 +105,8 @@ async function main() {
     assert.equal(report.system.gpu.automatic_tests, false);
 
     await page.setViewportSize({ width: 390, height: 844 });
+    if (await page.locator("#notice").isVisible()) await page.locator("#dismiss-notice").click();
+    await page.locator("#page-title").click();
     await page.screenshot({ path: path.join(review, "rai7-web-mobile.png"), fullPage: true });
     for (const section of ["overview", "jobs", "network", "files", "services", "logs"]) {
       await page.locator(`[data-page="${section}"]`).click();

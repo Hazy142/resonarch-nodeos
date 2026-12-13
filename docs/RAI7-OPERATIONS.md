@@ -37,6 +37,16 @@ client isolation may prevent direct peer communication.
 Supply the public SSH key when building (`--ssh-pubkey=/path/key.pub`); keep the
 private key on the Dell. Without a key, SSH is masked. From PowerShell:
 
+Alternatively, after local password setup on the running workstation, enroll
+one public-key file with `sudo rai7-enable-ssh /path/to/id_ed25519.pub`. The helper
+checks its structure, configures the root-owned public-key file, generates this
+machine's host keys and enables key-only SSH. It replaces the existing enrolled
+key. This action needs ordinary password-authenticated sudo, not a blanket
+passwordless rule. It avoids rebuilding the ISO; keeping the configuration
+through a live reboot still needs persistence.
+
+From PowerShell:
+
 ```powershell
 ssh rai7@rai7.local
 scp .\project.zip rai7@rai7.local:workspace/

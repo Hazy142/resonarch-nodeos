@@ -40,7 +40,7 @@ class ImageStageTests(unittest.TestCase):
                         ignore=shutil.ignore_patterns("__pycache__"))
         app = self.source / "rai7"
         app.mkdir()
-        for name in ("__init__.py", "cli.py", "gui.py", "web.py", "admin.py"):
+        for name in ("__init__.py", "cli.py", "gui.py", "web.py", "admin.py", "ssh_setup.py"):
             (app / name).write_text("# isolated image-input fixture\n")
         (app / "webui").mkdir()
         for asset in ("index.html", "style.css", "app.js"):
@@ -58,6 +58,7 @@ class ImageStageTests(unittest.TestCase):
         self.assertTrue((rootfs / "etc/rai7/workstation").is_file())
         self.assertTrue((rootfs / "usr/local/bin/rai7-desktop").is_file())
         self.assertTrue((rootfs / "etc/rai7/authorized_keys").is_file())
+        self.assertEqual((rootfs / "etc/rai7/authorized_keys").stat().st_mode & 0o777, 0o644)
         keep = self.output / "independent-evidence.txt"
         keep.write_text("retain me")
         info = stager.stage(self.source, self.output, "server")
@@ -128,7 +129,7 @@ class ImageStageTests(unittest.TestCase):
         bios.write_text("include menu.cfg\ndefault vesamenu.c32\nprompt 0\ntimeout 0\n")
         uefi.write_text('menuentry "rAi7" { linux /live/vmlinuz boot=live; }\n')
         subprocess.run(["sh", str(ROOT / "workstation/hooks/0950-rai7-boot-menu.hook.binary")],
-                       cwd=self.base, check=True, capture_output=True)
+                       cwd=binary, check=True, capture_output=True)
         self.assertNotIn("timeout 0", bios.read_text())
         self.assertIn("timeout 50", bios.read_text())
         self.assertIn("set timeout=5", uefi.read_text())

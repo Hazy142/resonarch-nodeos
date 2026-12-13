@@ -1,0 +1,3 @@
+#!/bin/sh
+# Enrollment requires ordinary password-authenticated sudo, never a GUI bypass.
+exec /usr/bin/python3 -I /opt/rai7/rai7/ssh_setup.py "$@"

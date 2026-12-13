@@ -140,10 +140,26 @@ password. For full remote Linux/network administration after local password
 setup, use `ssh -t rai7@rai7.local sudo nmtui` or a normal SSH shell with `sudo`.
 The web interface does not receive Wi-Fi passwords.
 
-SSH reads the root-owned `/etc/rai7/authorized_keys`, allows only the `rai7`
+SSH reads the root-owned `/etc/rai7/authorized_keys` (0644: public key readable
+by the authenticating account, writable only by root), allows only the `rai7`
 account, rejects remote passwords and root logins, and generates unique host
 keys at boot instead of distributing build-host keys. Local SSH port forwarding
 is enabled; remote listeners are not exposed by the rAi7 service itself.
+
+A generic image without an embedded key can be enrolled after boot without a
+rebuild. First set the local administrator password on tty1/tty2. Then place only
+your **public** key in a regular local file and enroll it deliberately:
+
+```bash
+sudo rai7-set-password
+sudo rai7-enable-ssh /path/to/id_ed25519.pub
+```
+
+`rai7-enable-ssh` requires normal password-authenticated sudo. It validates the
+public key, writes the root-owned canonical authorized-key file, creates
+`/etc/rai7/ssh-enabled`, generates host keys, and enables the key-only SSH service.
+The GUI's service button cannot enroll a key or bypass this step. Enrollment is
+part of the live overlay and survives reboot only if persistence is configured.
 
 ## Live data and later persistence
 

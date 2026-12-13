@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 from pathlib import Path
 import selectors
+import re
 import shutil
 import subprocess
 import tempfile
@@ -59,6 +61,11 @@ def main() -> int:
     iso = args.iso or (candidates[0] if len(candidates) == 1 else None)
     if iso is None or not iso.is_file():
         parser.error("Exactly one built workstation ISO is required, or pass --iso.")
+    iso = iso.resolve()
+    digest = hashlib.sha256()
+    with iso.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
     emulator = shutil.which("qemu-system-x86_64")
     if not emulator:
         parser.error("qemu-system-x86_64 is required.")
@@ -68,6 +75,7 @@ def main() -> int:
     report_path = review / f"boot-{args.firmware}.json"
     started = time.monotonic()
     result = {"firmware": args.firmware, "iso": str(iso), "passed": False,
+              "iso_sha256": digest.hexdigest(),
               "emulation": "TCG, no GPU acceleration or host disks", "physical_wifi_tested": False}
     with tempfile.TemporaryDirectory(prefix="rai7-vm-") as temporary:
         argv = [emulator, "-machine", "q35", "-accel", "tcg", "-m", "2048", "-smp", "2",
@@ -99,7 +107,8 @@ def main() -> int:
                         log.write(block)
                         log.flush()
                         transcript = (transcript + block)[-2 * 1024 * 1024:]
-                        if b"rai7@" in transcript and ready_at is None:
+                        plain = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", transcript)
+                        if re.search(rb"rai7@rai7:[^\r\n]*\$ ?", plain) and ready_at is None:
                             ready_at = time.monotonic()
                     if ready_at is not None and not sent and time.monotonic() - ready_at > 12:
                         encoded = base64.b64encode(PROBE.encode()).decode()
